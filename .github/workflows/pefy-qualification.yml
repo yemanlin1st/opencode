@@ -40,8 +40,24 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - name: Setup Bun from upstream action
+      - name: Setup Bun and dependencies on Linux
+        if: matrix.os == 'linux'
         uses: ./.github/actions/setup-bun
+      - name: Setup Bun runtime on Windows
+        if: matrix.os == 'windows'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Install dependencies with isolated Windows cache
+        if: matrix.os == 'windows'
+        env:
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache-unit
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
+        run: |
+          rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
+          mkdir -p "$BUN_INSTALL_CACHE_DIR"
+          python -m pip install setuptools
+          bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2
       - name: Configure git identity
         run: |
           git config --global user.email "qualification@invalid.example"
@@ -51,6 +67,7 @@ jobs:
         run: GITHUB_ACTIONS=false bun turbo test
         env:
           OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER: ${{ matrix.os == 'windows' && 'true' || 'false' }}
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
       - name: Check generated client
         if: matrix.os == 'linux'
         working-directory: packages/client
@@ -75,11 +92,24 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - name: Setup Bun from upstream action
-        uses: ./.github/actions/setup-bun
+      - name: Setup Bun runtime
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Install dependencies with isolated cache
+        env:
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache-ripgrep
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
+        run: |
+          rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
+          mkdir -p "$BUN_INSTALL_CACHE_DIR"
+          python -m pip install setuptools
+          bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2
       - name: Run ripgrep-focused tests repeatedly
         working-directory: packages/core
         timeout-minutes: 12
+        env:
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
         run: |
           rm -rf "$HOME/.cache/opencode/bin" || true
           for i in 1 2 3; do
@@ -113,8 +143,24 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.15'
-      - name: Setup Bun from upstream action
+      - name: Setup Bun and dependencies on Linux
+        if: matrix.os == 'linux'
         uses: ./.github/actions/setup-bun
+      - name: Setup Bun runtime on Windows
+        if: matrix.os == 'windows'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: package.json
+      - name: Install dependencies with isolated Windows cache
+        if: matrix.os == 'windows'
+        env:
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache-e2e
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
+        run: |
+          rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
+          mkdir -p "$BUN_INSTALL_CACHE_DIR"
+          python -m pip install setuptools
+          bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2
       - name: Read Playwright version
         id: playwright-version
         run: |
@@ -139,3 +185,4 @@ jobs:
         run: bun --cwd packages/app test:e2e:local
         env:
           CI: 'true'
+          BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
