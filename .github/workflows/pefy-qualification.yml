@@ -1,0 +1,114 @@
+name: PEFY Qualification
+
+on:
+  pull_request:
+    branches:
+      - qualification/upstream-base-2026-08-25
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pefy-qualification-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  unit:
+    name: unit (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux
+            runner: ubuntu-24.04
+          - os: windows
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Setup Bun from upstream action
+        uses: ./.github/actions/setup-bun
+      - name: Configure git identity
+        run: |
+          git config --global user.email "qualification@invalid.example"
+          git config --global user.name "PEFY Qualification"
+      - name: Run unit tests
+        timeout-minutes: 25
+        run: GITHUB_ACTIONS=false bun turbo test
+        env:
+          OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER: ${{ matrix.os == 'windows' && 'true' || 'false' }}
+      - name: Check generated client
+        if: matrix.os == 'linux'
+        working-directory: packages/client
+        run: bun run check:generated
+      - name: Run HttpApi exerciser gates
+        if: matrix.os == 'linux'
+        working-directory: packages/opencode
+        run: bun run test:httpapi
+
+  e2e:
+    name: e2e (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: linux
+            runner: ubuntu-24.04
+          - os: windows
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.playwright-browsers
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.15'
+      - name: Setup Bun from upstream action
+        uses: ./.github/actions/setup-bun
+      - name: Read Playwright version
+        id: playwright-version
+        shell: bash
+        run: |
+          version=$(node -e 'console.log(require("./package.json").workspaces.catalog["@playwright/test"])')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ github.workspace }}/.playwright-browsers
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-${{ steps.playwright-version.outputs.version }}-chromium
+      - name: Install Playwright system dependencies
+        if: matrix.os == 'linux'
+        working-directory: packages/app
+        run: bunx playwright install-deps chromium
+      - name: Install Playwright browser
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        working-directory: packages/app
+        run: bunx playwright install chromium
+      - name: Run app E2E tests
+        timeout-minutes: 35
+        run: bun --cwd packages/app test:e2e:local
+        env:
+          CI: 'true'
