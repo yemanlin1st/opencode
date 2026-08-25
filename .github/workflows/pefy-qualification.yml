@@ -48,22 +48,24 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
-      - name: Install dependencies with isolated Windows cache
+      - name: Install dependencies without Bun package cache on Windows
         if: matrix.os == 'windows'
         env:
-          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache-unit
           BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
         run: |
           set -euo pipefail
-          rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
-          mkdir -p "$BUN_INSTALL_CACHE_DIR"
+          rm -rf node_modules || true
+          cat > "$HOME/.bunfig.toml" <<'EOF'
+          [install]
+          linker = "hoisted"
+          concurrentScripts = 1
+
+          [install.cache]
+          disable = true
+          disableManifest = true
+          EOF
           python -m pip install setuptools
-          if ! bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2; then
-            echo "Initial Bun install failed; retrying once after a full transient-cache reset."
-            rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
-            mkdir -p "$BUN_INSTALL_CACHE_DIR"
-            bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2 --no-cache
-          fi
+          bun install --frozen-lockfile --backend copyfile --network-concurrency 8
       - name: Configure git identity
         run: |
           git config --global user.email "qualification@invalid.example"
@@ -102,21 +104,23 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
-      - name: Install dependencies with isolated cache
+      - name: Install dependencies without Bun package cache
         env:
-          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache-ripgrep
           BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
         run: |
           set -euo pipefail
-          rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
-          mkdir -p "$BUN_INSTALL_CACHE_DIR"
+          rm -rf node_modules || true
+          cat > "$HOME/.bunfig.toml" <<'EOF'
+          [install]
+          linker = "hoisted"
+          concurrentScripts = 1
+
+          [install.cache]
+          disable = true
+          disableManifest = true
+          EOF
           python -m pip install setuptools
-          if ! bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2; then
-            echo "Initial Bun install failed; retrying once after a full transient-cache reset."
-            rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
-            mkdir -p "$BUN_INSTALL_CACHE_DIR"
-            bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2 --no-cache
-          fi
+          bun install --frozen-lockfile --backend copyfile --network-concurrency 8
       - name: Run ripgrep-focused tests repeatedly
         working-directory: packages/core
         timeout-minutes: 12
@@ -163,22 +167,24 @@ jobs:
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
-      - name: Install dependencies with isolated Windows cache
+      - name: Install dependencies without Bun package cache on Windows
         if: matrix.os == 'windows'
         env:
-          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache-e2e
           BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
         run: |
           set -euo pipefail
-          rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
-          mkdir -p "$BUN_INSTALL_CACHE_DIR"
+          rm -rf node_modules || true
+          cat > "$HOME/.bunfig.toml" <<'EOF'
+          [install]
+          linker = "hoisted"
+          concurrentScripts = 1
+
+          [install.cache]
+          disable = true
+          disableManifest = true
+          EOF
           python -m pip install setuptools
-          if ! bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2; then
-            echo "Initial Bun install failed; retrying once after a full transient-cache reset."
-            rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
-            mkdir -p "$BUN_INSTALL_CACHE_DIR"
-            bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2 --no-cache
-          fi
+          bun install --frozen-lockfile --backend copyfile --network-concurrency 8
       - name: Read Playwright version
         id: playwright-version
         run: |
