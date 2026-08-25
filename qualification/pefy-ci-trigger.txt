@@ -1,0 +1,5 @@
+PEFY OpenCode qualification trigger
+
+Purpose: execute pull-request CI against an immutable exact-upstream baseline without modifying the production migration candidate.
+
+This file is qualification-only evidence and must not be merged into the production baseline.
