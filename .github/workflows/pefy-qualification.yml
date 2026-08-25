@@ -54,10 +54,16 @@ jobs:
           BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache-unit
           BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
         run: |
+          set -euo pipefail
           rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
           mkdir -p "$BUN_INSTALL_CACHE_DIR"
           python -m pip install setuptools
-          bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2
+          if ! bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2; then
+            echo "Initial Bun install failed; retrying once after a full transient-cache reset."
+            rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
+            mkdir -p "$BUN_INSTALL_CACHE_DIR"
+            bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2 --no-cache
+          fi
       - name: Configure git identity
         run: |
           git config --global user.email "qualification@invalid.example"
@@ -101,10 +107,16 @@ jobs:
           BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache-ripgrep
           BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
         run: |
+          set -euo pipefail
           rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
           mkdir -p "$BUN_INSTALL_CACHE_DIR"
           python -m pip install setuptools
-          bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2
+          if ! bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2; then
+            echo "Initial Bun install failed; retrying once after a full transient-cache reset."
+            rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
+            mkdir -p "$BUN_INSTALL_CACHE_DIR"
+            bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2 --no-cache
+          fi
       - name: Run ripgrep-focused tests repeatedly
         working-directory: packages/core
         timeout-minutes: 12
@@ -157,10 +169,16 @@ jobs:
           BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache-e2e
           BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
         run: |
+          set -euo pipefail
           rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
           mkdir -p "$BUN_INSTALL_CACHE_DIR"
           python -m pip install setuptools
-          bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2
+          if ! bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2; then
+            echo "Initial Bun install failed; retrying once after a full transient-cache reset."
+            rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
+            mkdir -p "$BUN_INSTALL_CACHE_DIR"
+            bun install --linker hoisted --cache-dir "$BUN_INSTALL_CACHE_DIR" --backend copyfile --concurrent-scripts 2 --no-cache
+          fi
       - name: Read Playwright version
         id: playwright-version
         run: |
