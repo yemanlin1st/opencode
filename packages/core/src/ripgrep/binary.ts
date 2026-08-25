@@ -56,11 +56,14 @@ export namespace RipgrepBinary {
         const dir = yield* fs.makeTempDirectoryScoped({ directory: Global.Path.bin, prefix: "ripgrep-" })
 
         if (config.extension === "zip") {
-          // Modern Windows ships bsdtar as tar.exe. Prefer it over PowerShell
-          // Expand-Archive because first-use extraction is materially faster and
-          // avoids 5-second test/process deadlines on hosted Windows runners.
-          // Keep PowerShell as a compatibility fallback for older/minimal hosts.
-          const tar = yield* Effect.sync(() => which("tar.exe") ?? which("tar"))
+          // Windows 10/11 and current Windows Server images ship bsdtar as
+          // %SystemRoot%\System32\tar.exe. Resolve that deterministic path
+          // first because npm's `which` lookup can run under Git-Bash/MSYS and
+          // fail to surface System32 even when tar.exe is present. Fall back to
+          // PATH lookup, then PowerShell for older/minimal Windows hosts.
+          const windowsRoot = process.env.SystemRoot ?? process.env.WINDIR ?? "C:\\Windows"
+          const systemTar = path.join(windowsRoot, "System32", "tar.exe")
+          const tar = (yield* fs.isFile(systemTar)) ? systemTar : yield* Effect.sync(() => which("tar.exe") ?? which("tar"))
           let extracted = false
 
           if (tar) {
