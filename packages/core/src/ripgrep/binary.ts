@@ -56,17 +56,34 @@ export namespace RipgrepBinary {
         const dir = yield* fs.makeTempDirectoryScoped({ directory: Global.Path.bin, prefix: "ripgrep-" })
 
         if (config.extension === "zip") {
-          const shell = (yield* Effect.sync(() => which("powershell.exe") ?? which("pwsh.exe"))) ?? "powershell.exe"
-          const result = yield* run(shell, [
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            `$global:ProgressPreference = 'SilentlyContinue'; Expand-Archive -LiteralPath '${archive.replaceAll("'", "''")}' -DestinationPath '${dir.replaceAll("'", "''")}' -Force`,
-          ])
-          if (result.code !== 0)
-            throw new Error(
-              result.stderr.trim() || result.stdout.trim() || `ripgrep extraction failed with code ${result.code}`,
-            )
+          // Windows 10/11 and current Windows Server images ship bsdtar as
+          // %SystemRoot%\System32\tar.exe. Resolve that deterministic path
+          // first because npm's `which` lookup can run under Git-Bash/MSYS and
+          // fail to surface System32 even when tar.exe is present. Fall back to
+          // PATH lookup, then PowerShell for older/minimal Windows hosts.
+          const windowsRoot = process.env.SystemRoot ?? process.env.WINDIR ?? "C:\\Windows"
+          const systemTar = path.join(windowsRoot, "System32", "tar.exe")
+          const tar = (yield* fs.isFile(systemTar)) ? systemTar : yield* Effect.sync(() => which("tar.exe") ?? which("tar"))
+          let extracted = false
+
+          if (tar) {
+            const result = yield* run(tar, ["-xf", archive, "-C", dir])
+            extracted = result.code === 0
+          }
+
+          if (!extracted) {
+            const shell = (yield* Effect.sync(() => which("powershell.exe") ?? which("pwsh.exe"))) ?? "powershell.exe"
+            const result = yield* run(shell, [
+              "-NoProfile",
+              "-NonInteractive",
+              "-Command",
+              `$global:ProgressPreference = 'SilentlyContinue'; Expand-Archive -LiteralPath '${archive.replaceAll("'", "''")}' -DestinationPath '${dir.replaceAll("'", "''")}' -Force`,
+            ])
+            if (result.code !== 0)
+              throw new Error(
+                result.stderr.trim() || result.stdout.trim() || `ripgrep extraction failed with code ${result.code}`,
+              )
+          }
         }
 
         if (config.extension === "tar.gz") {
