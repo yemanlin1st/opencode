@@ -1,0 +1,74 @@
+name: PEFY Bun 1.4 Windows Qualification
+
+on:
+  pull_request:
+    branches:
+      - qualification/upstream-base-2026-08-25
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pefy-bun14-windows-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  BUN_RUNTIME_TRANSPILER_CACHE_PATH: '0'
+
+jobs:
+  windows-bun14:
+    name: Windows Bun 1.4 compatibility
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout remediation candidate
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Setup Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Setup Bun 1.4 stable
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: '1.4.0'
+      - name: Install exact dependency graph with conservative concurrency
+        env:
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun14-install-cache
+        run: |
+          set -euo pipefail
+          rm -rf "$BUN_INSTALL_CACHE_DIR" node_modules || true
+          mkdir -p "$BUN_INSTALL_CACHE_DIR"
+          python -m pip install setuptools
+          bun install \
+            --frozen-lockfile \
+            --linker hoisted \
+            --cache-dir "$BUN_INSTALL_CACHE_DIR" \
+            --backend copyfile \
+            --concurrent-scripts 1 \
+            --network-concurrency 8 \
+            --no-cache
+      - name: Configure git identity
+        run: |
+          git config --global user.email "qualification@invalid.example"
+          git config --global user.name "PEFY Qualification"
+      - name: Run Windows unit suite
+        timeout-minutes: 25
+        env:
+          OPENCODE_EXPERIMENTAL_DISABLE_FILEWATCHER: 'true'
+        run: GITHUB_ACTIONS=false bun turbo test
+      - name: Repeat ripgrep regression tests
+        working-directory: packages/core
+        run: |
+          rm -rf "$HOME/.cache/opencode/bin" || true
+          for i in 1 2 3; do
+            echo "Bun 1.4 ripgrep repetition $i"
+            rm -rf "$HOME/.cache/opencode/bin" || true
+            bun test test/ripgrep.test.ts test/filesystem/search.test.ts --timeout 30000
+          done
